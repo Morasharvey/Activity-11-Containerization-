@@ -1,0 +1,42 @@
+---
+- name: Build and deploy Nginx and MySQL Docker container
+  hosts: all
+  become: yes
+
+  vars:
+    container_name: node-web-server
+    image_name: node-web-server:latest
+    # Full absolute path to your local project directory where Dockerfile resides
+    project_directory: "/home/vboxuser/Activity-11-Containerization-"  # Full absolute path
+    remote_project_directory: /tmp/project  # Remote path where the project will be copied
+
+  tasks:
+    - name: Ensure Docker is installed
+      apt:
+        name: docker.io
+        state: present
+        update_cache: yes
+
+    - name: Copy the entire project directory to the remote host using synchronize (without sudo)
+      ansible.builtin.synchronize:
+        src: "{{ project_directory }}/"  # Full path to the local directory
+        dest: "{{ remote_project_directory }}"  # Remote path where the project will be copied
+        mode: push
+        recursive: yes  # Ensure all files and subdirectories are copied
+
+    - name: Build the Docker image from the project directory
+      community.docker.docker_image:
+        path: "{{ remote_project_directory }}"  # Remote directory where Dockerfile resides
+        name: "{{ image_name }}"
+        tag: latest
+
+    - name: Run the Docker container
+      community.docker.docker_container:
+        name: "{{ container_name }}"
+        image: "{{ image_name }}"
+        state: started
+        restart_policy: always
+        ports:
+          - "8080:8080"   # Map port 8080 on host to port 80 in the container (for Nginx)
+          - "3306:3306"   # Map port 3306 on host to port 3306 in the container (for MySQL)
+

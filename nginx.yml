@@ -1,0 +1,40 @@
+---
+- name: Deploy and manage Nginx container
+  hosts: all
+  become: yes
+
+  vars:
+    container_name: webserver_prod
+    image_name: nginx:latest
+    host_port: 8080
+    index_html_src: ./index.html  # Path to index.html on the control machine
+    index_html_dest: /tmp/index.html  # Temporary location on the remote host
+
+  tasks:
+    - name: Ensure Docker is installed
+      apt:
+        name: docker.io
+        state: present
+        update_cache: yes
+      when: ansible_facts.packages is not defined or 'docker.io' not in ansible_facts.packages
+
+    - name: Pull the latest Nginx image
+      community.docker.docker_image:
+        name: "{{ image_name }}"
+        source: pull
+
+    - name: Copy index.html to remote host
+      copy:
+        src: "{{ index_html_src }}"
+        dest: "{{ index_html_dest }}"
+
+    - name: Create and run the Nginx container with mounted index.html
+      community.docker.docker_container:
+        name: "{{ container_name }}"
+        image: "{{ image_name }}"
+        state: started
+        restart_policy: always
+        ports:
+          - "{{ host_port }}:80"
+        volumes:
+          - "{{ index_html_dest }}:/usr/share/nginx/html/index.html"
